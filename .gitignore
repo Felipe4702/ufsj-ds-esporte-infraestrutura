@@ -1,0 +1,20 @@
+# Dados brutos pesados (excedem limite de 100 MB do GitHub)
+data/raw/*
+!data/raw/.gitkeep
+
+# Ambientes virtuais e Python cache
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Jupyter e VS Code
+.ipynb_checkpoints/
+.vscode/
+
+# Arquivos temporários e compactados locais
+*.zip
+.DS_Store
+Thumbs.db

@@ -1,0 +1,75 @@
+\documentclass[11pt, a4paper]{article}
+\usepackage[a4paper, margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\setlist[itemize]{label=-}
+\usepackage{hyperref}
+
+\title{Barreiras Socioeconômicas e Estruturais ao Desenvolvimento Esportivo no Brasil: Integração de Bolsa Atleta, PAAR, Censo Escolar e Demografia IBGE}
+\author{Bryan Luiz Veloso da Silva (Matrícula: 2024007753) \and Cassiuscray Felipe Dos Santos (Matrícula: 2024007815) \\ Disciplina de Tecnologias para Data Science (2026.2)}
+\date{Dezembro de 2026}
+
+\begin{document}
+
+\maketitle
+
+\section{Introdução e Contextualização}
+Este documento técnico reúne o registro inicial da arquitetura de dados, do dicionário de variáveis e do plano analítico do projeto sobre barreiras socioeconômicas e estruturais ao desenvolvimento esportivo. A investigação articula quatro fontes públicas oficiais: a folha de pagamento do programa \textbf{Bolsa Atleta}, os registros mensais do \textbf{Programa Atletas de Alto Rendimento (PAAR)}, os microdados do \textbf{Censo Escolar (INEP)} e as \textbf{Estimativas da População (IBGE)}.
+
+O recorte busca examinar como a infraestrutura esportiva escolar, a escala populacional e os mecanismos de fomento ou vinculação institucional se distribuem no território e como eventuais gargalos estruturais se manifestam entre regiões, redes de ensino e modalidades.
+
+\section{Fontes de Dados e Arquitetura do Pipeline}
+Os arquivos brutos foram organizados em subdiretórios dedicados sob \texttt{data/raw/}, mantendo a integridade dos originais e isolando diferenças de esquema e codificação (\texttt{latin1}, separador ponto e vírgula em arquivos CSV e planilhas \texttt{.xls}/\texttt{.xlsx} no IBGE):
+
+\begin{itemize}
+    \item \textbf{Bolsa Atleta (\texttt{data/raw/bolsa\_atleta/}):} extratos da folha de pagamento com campos como \texttt{Edital}, \texttt{CPF} mascarado, \texttt{Nome do Atleta}, \texttt{Categoria}, \texttt{Modalidade}, \texttt{Situação}, \texttt{Valor Pago}, \texttt{Data de Pagamento}, \texttt{Data de referência}, \texttt{Municipio} e \texttt{UF}, além de dicionário de dados e lista final.
+    \item \textbf{PAAR (\texttt{data/raw/paar/}):} séries mensais de 2022 a 2025 com esquema variável entre períodos (incluindo campos como \texttt{Sexo}, \texttt{Estado}, \texttt{Cidade}, \texttt{Força}, \texttt{Posto Graduação}, \texttt{Grad}, \texttt{Ano de entrada PAAR}, \texttt{Modalidade}, \texttt{Possui Bolsa Atleta} e \texttt{PAAR}), exigindo padronização de colunas, remoção de duplicatas de arquivo e tratamento de campos geográficos ausentes.
+    \item \textbf{Censo Escolar (\texttt{data/raw/censo\_escolar/}):} microdados da educação básica (\texttt{microdados\_ed\_basica\_YYYY.csv} para 2023, 2024 e 2025), contendo \texttt{NU\_ANO\_CENSO}, \texttt{SG\_UF}, \texttt{CO\_MUNICIPIO}, \texttt{TP\_DEPENDENCIA} e indicadores de infraestrutura esportiva e material pedagógico desportivo.
+    \item \textbf{IBGE (\texttt{data/raw/ibge/}):} planilhas municipais de estimativa populacional (\texttt{POP2024}, \texttt{POP2025} e \texttt{POP2026}), lidas a partir da aba municipal com cabeçalho na segunda linha (\texttt{header=1}) e composição do código municipal de sete dígitos.
+\end{itemize}
+
+O processamento é conduzido em ambiente isolado \texttt{ds-esporte} no VS Code, com módulos reutilizáveis em \texttt{src/} (\texttt{data\_loader.py}, \texttt{stats.py} e \texttt{modeling.py}), exploração narrativa em \texttt{notebooks/} e visualização interativa em \texttt{app.py}.
+
+\section{Dicionário das Variáveis Principais}
+A Tabela~\ref{tab:dicionario} sintetiza as variáveis centrais utilizadas na padronização, agregação municipal e modelagem analítica.
+
+\begin{table}[htbp]
+\centering
+\caption{Dicionário sintetizado das variáveis principais do pipeline.}
+\label{tab:dicionario}
+\begin{tabular}{p{3.6cm}p{2.0cm}p{8.4cm}}
+\toprule
+\textbf{Variável} & \textbf{Tipo} & \textbf{Descrição e Regra de Padronização} \\
+\midrule
+\texttt{codigo\_ibge\_7} & Texto (7 dig.) & Chave municipal de 7 dígitos (\texttt{CO\_MUNICIPIO} no INEP; \texttt{COD. UF} + \texttt{COD. MUNIC} com \texttt{zfill(5)} no IBGE; mapeada por \texttt{UF} e nome normalizado no Bolsa Atleta). \\
+\texttt{ano} & Inteiro & Ano de referência da observação, extraído do censo, da competência/pagamento ou do título da estimativa populacional. \\
+\texttt{sg\_uf} & Texto & Sigla da Unidade da Federação padronizada em letras maiúsculas. \\
+\texttt{populacao\_estimada} & Numérico & População municipal estimada pelo IBGE para a data de referência. \\
+\texttt{valor\_pago\_num} & Decimal & Valor pago no Bolsa Atleta convertido de moeda brasileira (\texttt{R\$ 1.025,00}) para número decimal. \\
+\texttt{categoria} / \texttt{modalidade} & Texto & Faixa/nível do benefício e modalidade esportiva registrada. \\
+\texttt{paar\_vinculo} & Texto & Indicador de presença/vínculo no PAAR e, quando disponível, força, graduação, sexo, modalidade e sobreposição com Bolsa Atleta. \\
+\texttt{tp\_dependencia} & Inteiro & Rede/dependência administrativa da escola no Censo Escolar (pública ou privada, conforme anexo oficial). \\
+\texttt{in\_quadra\_esportes} & Binário (0/1) & Presença de quadra esportiva na escola (complementada por coberta, descoberta e material pedagógico desportivo). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Inclusão do PAAR e Diretrizes das Perguntas de Pesquisa}
+Como os arquivos mensais do PAAR apresentam variação de colunas entre competências e nem sempre informam município de origem, a integração do PAAR deve ocorrer em duas frentes complementares: (i) agregação por Unidade da Federação (\texttt{Estado}/\texttt{UF}), modalidade, sexo, força/graduação e sobreposição com o Bolsa Atleta (\texttt{Possui Bolsa Atleta}), permitindo avaliar a dimensão institucional/militar do alto rendimento; e (ii) cruzamento municipal nos registros em que cidade e estado estejam preenchidos.
+
+Com base nas quatro fontes integradas, ficam definidas as três perguntas centrais de pesquisa:
+
+\begin{enumerate}
+    \item \textbf{Infraestrutura escolar e alcance do fomento/alto rendimento:} Em que medida a proporção de escolas com infraestrutura esportiva (quadra esportiva e material pedagógico desportivo, especialmente na rede pública) associa-se ao volume e à incidência do Bolsa Atleta e à presença de registros do PAAR?
+    \item \textbf{Assimetrias territoriais per capita e concentração por modalidade:} Ao normalizar os recursos e apoios do Bolsa Atleta pela população estimada do IBGE (por 100 mil habitantes) e examinar a distribuição por UF, modalidade e sobreposição com o PAAR, quais territórios e modalidades concentram o fomento ou evidenciam sub-representação estrutural?
+    \item \textbf{Preditores estruturais e detecção de anomalias:} Qual o poder preditivo de variáveis demográficas, de infraestrutura escolar e territoriais em modelos de aprendizado de máquina para estimar o apoio esportivo municipal, e quais municípios se destacam como exceções positivas ou déficits estruturais?
+\end{enumerate}
+
+\section{Próximos Etapas}
+As próximas etapas consistem em consolidar a base municipal integrada em \texttt{data/processed/}, produzir a sumarização descritiva e do PAAR, executar os testes estatísticos e o modelo de aprendizado de máquina, e estruturar o painel interativo, o relatório final e a apresentação.
+
+\end{document}

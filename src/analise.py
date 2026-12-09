@@ -24,18 +24,39 @@ NUM = ["populacao_estimada", "total_escolas", "pct_escolas_quadra", "pct_escolas
 CHAVE = "codigo_ibge_7"
 
 
+def ler_tabela(pasta, nome):
+    """Prefere Parquet; usa o CSV equivalente se o motor Parquet não estiver disponível."""
+    pasta = Path(pasta)
+    try:
+        tabela = pd.read_parquet(pasta / f"{nome}.parquet")
+    except (ImportError, FileNotFoundError):
+        tabela = pd.read_csv(pasta / f"{nome}.csv", sep=";", dtype={CHAVE: "string"})
+    if CHAVE in tabela:
+        # Os códigos são identificadores, não números para operações aritméticas.
+        tabela[CHAVE] = tabela[CHAVE].astype("string").str.replace(r"\.0$", "", regex=True)
+    return tabela
+
+
 def ler_recorte(pasta=PASTA):
-    painel = pd.read_parquet(pasta / "base_municipal_integrada.parquet")
+    painel = ler_tabela(pasta, "base_municipal_integrada")
     cadastro = painel.loc[painel.ano.eq(2025),
                           [CHAVE, "sg_uf", "nome_municipio_ibge", "populacao_estimada",
                            "bolsa_valor_total", "bolsa_pagamentos_qtd"]]
     escolas = painel.loc[painel.ano.eq(2024), [CHAVE, *ESCOLA]]
     d = cadastro.merge(escolas, on=CHAVE, how="left", validate="one_to_one")
-    assert d[CHAVE].notna().all() and d.populacao_estimada.gt(0).all()
+    if d.empty or not d[CHAVE].str.fullmatch(r"[0-9]{7}", na=False).all():
+        raise ValueError("Recorte vazio ou código municipal inválido.")
+    if not d.populacao_estimada.gt(0).all() or d.bolsa_valor_total.isna().any():
+        raise ValueError("População inválida ou cobertura de repasse ausente em 2025.")
+    if d.sg_uf.isna().any() or d.nome_municipio_ibge.isna().any():
+        raise ValueError("Cadastro municipal incompleto.")
+    for coluna in ESCOLA[-2:]:
+        if not d[coluna].dropna().between(0, 100).all():
+            raise ValueError(f"Percentual fora de 0 a 100: {coluna}")
     d[ALVO] = d.bolsa_valor_total / d.populacao_estimada * 100_000
     d["com_repasse"] = d.bolsa_valor_total.gt(0)
     d["faixa"] = pd.cut(d.pct_escolas_quadra, [0,25,50,75,100], labels=FAIXAS, include_lowest=True)
-    paar = pd.read_parquet(pasta / "paar_consolidado.parquet")
+    paar = ler_tabela(pasta, "paar_consolidado")
     return d, paar.loc[paar.ano_competencia.eq(2025)].copy()
 
 

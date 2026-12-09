@@ -2,8 +2,8 @@
 import json
 from pathlib import Path
 
-import pandas as pd
-from .analise import CHAVE, PASTA, RAIZ, ler_recorte
+import numpy as np
+from .analise import ALVO, CHAVE, PASTA, RAIZ, ler_recorte, ler_tabela
 
 UFS = dict(zip("11 12 13 14 15 16 17 21 22 23 24 25 26 27 28 29 31 32 33 35 41 42 43 50 51 52 53".split(),
                "RO AC AM RR PA AP TO MA PI CE RN PB PE AL SE BA MG ES RJ SP PR SC RS MS MT GO DF".split()))
@@ -11,8 +11,14 @@ UFS = dict(zip("11 12 13 14 15 16 17 21 22 23 24 25 26 27 28 29 31 32 33 35 41 4
 
 def gerar_html():
     d, paar = ler_recorte()
-    prev = pd.read_parquet(PASTA / "previsoes_2025.parquet")
-    d = d.merge(prev[[CHAVE,"previsto"]], on=CHAVE, validate="one_to_one")
+    prev = ler_tabela(PASTA, "previsoes_2025")
+    # Uma previsão por município; nunca remover cidades silenciosamente.
+    if set(d[CHAVE]) != set(prev[CHAVE]) or not prev[CHAVE].is_unique:
+        raise ValueError("Previsões incompatíveis com o cadastro. Execute src.atualizar_painel.")
+    d = d.merge(prev[[CHAVE, ALVO, "previsto"]].rename(columns={ALVO: "taxa_modelo"}),
+                on=CHAVE, how="left", validate="one_to_one")
+    if not np.isfinite(d.previsto).all() or not np.allclose(d[ALVO], d.taxa_modelo, rtol=1e-9, atol=1e-6):
+        raise ValueError("Previsões ausentes ou desatualizadas. Execute src.atualizar_painel.")
     d = d.rename(columns={"nome_municipio_ibge":"nome","sg_uf":"uf","populacao_estimada":"pop",
                            "bolsa_valor_total":"valor","pct_escolas_quadra":"quadra",
                            "bolsa_pagamentos_qtd":"pag","bolsa_valor_per_100k_hab":"taxa"})

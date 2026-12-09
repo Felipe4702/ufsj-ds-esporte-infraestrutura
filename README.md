@@ -27,13 +27,19 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python -m streamlit run app.py
 ~~~
 
-Para abrir o notebook:
+Para abrir o notebook (selecione **Restart Kernel and Run All** para recalcular a análise):
 
 ~~~powershell
 .\.venv\Scripts\python -m jupyterlab notebooks/01_exploracao_e_analise.ipynb
 ~~~
 
-Em outro sistema, os mesmos comandos funcionam com o executável Python do ambiente local. Para usar o painel sem instalar Python, abra a versão pública ou o arquivo painel_offline.html do ZIP. O aplicativo Streamlit e o HTML publicado são gerados a partir de dashboard/painel.html com os mesmos dados e filtros.
+Em outro sistema, os mesmos comandos funcionam com o executável Python do ambiente local. Para usar o painel sem instalar Python, abra a versão pública ou o arquivo painel_offline.html do ZIP. O aplicativo Streamlit e o HTML offline são gerados a partir de dashboard/painel.html com os mesmos dados e filtros. A publicação online precisa ser atualizada e verificada separadamente após qualquer revisão.
+
+## Validação rápida
+
+Na raiz do projeto, execute `python -m src.validar_entrega` para verificar a versão consolidada, as métricas e a correspondência entre o painel e as previsões. O script usa os dados da entrega; não baixa dados pessoais nem necessita de internet. Os CSVs equivalentes permitem validar os agregados e executar o notebook sem PyArrow; para reprocessar e exportar Parquet, instale as dependências completas.
+
+A versão offline é gerada com `python -m src.atualizar_painel painel_offline.html`. Para testar sem depender do deploy, abra esse HTML diretamente e navegue por Território, Infraestrutura, Modelo e Municípios. O botão **Limpar filtros** restaura o Brasil inteiro.
 
 ## Dados e reprodução
 

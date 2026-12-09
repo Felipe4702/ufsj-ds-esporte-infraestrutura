@@ -14,7 +14,10 @@ def main():
     assert np.isclose(d.bolsa_valor_total.sum(), 95717307.56, rtol=0, atol=.01)
     assert d.bolsa_pagamentos_qtd.sum() == 46707
     assert d.pct_escolas_quadra.isna().sum() == 1
-    assert len(paar) == 384 and paar.sg_uf.notna().sum() == 194
+    assert len(paar) == 384 and paar.sg_uf.notna().sum() == 186
+    assert paar.uf_invalida.sum() == 8
+    assert paar.sg_uf.isna().sum() == 198
+    assert paar.sg_uf.dropna().isin(a.UFS_BR).all()
     assert a.por_faixa(d).municipios.sum() == 5570
     assert a.por_uf(d).index[0] == 'DF'
     assert a.por_uf(d).reais.idxmax() == 'SP'

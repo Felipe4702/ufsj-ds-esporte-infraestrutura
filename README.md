@@ -1,149 +1,47 @@
-# 🏅 Acesso ao Esporte e Infraestrutura Escolar no Brasil
+# Infraestrutura escolar e distribuição do Bolsa Atleta no Brasil
 
-Projeto desenvolvido para a disciplina **Tecnologias para Data Science (UFSJ — 2026/2)** com o objetivo de investigar a relação entre infraestrutura esportiva escolar, contexto demográfico/regional e acesso a políticas públicas de fomento esportivo (**Bolsa Atleta** e **PAAR**).
+Trabalho final de Tecnologias para Data Science · UFSJ. Bryan Luiz Veloso da Silva e Cassiuscray Felipe dos Santos.
 
-## Perguntas de Pesquisa
+- [Dashboard público](https://ufsj-atlas-fomento-esportivo.cuddlyhost256.chatgpt.site/)
+- [Repositório de origem](https://github.com/bryan5719/ufsj-ds-esporte-infraestrutura)
+- [Notebook executado](notebooks/01_exploracao_e_analise.ipynb)
+- [Relatório técnico](relatorio/Relatorio_final.pdf) e [apresentação com notas de fala](apresentacao/Apresentacao_final.pptx)
 
-1. **Infraestrutura escolar vs. apoio esportivo:** Municípios com maior proporção de escolas com quadra esportiva e material desportivo apresentam maior acesso per capita ao Bolsa Atleta?
-2. **Disparidades regionais (UFs) e alto rendimento:** Existem diferenças estatisticamente significativas entre as Unidades Federativas no repasse per capita do Bolsa Atleta e na distribuição do PAAR?
-3. **Modelagem preditiva e anomalias:** Até que ponto variáveis demográficas, escolares e estaduais explicam o apoio esportivo municipal per capita, e quais municípios se destacam como outliers positivos ou negativos?
+## O recorte
 
-## Arquitetura do Projeto
+Uma linha por município. Cruzamos o Censo Escolar de 2024, a população estimada pelo IBGE em 2025 e os repasses das folhas disponíveis de 2025. Descrevemos separadamente os registros consolidados do Programa de Atletas de Alto Rendimento (PAAR) de março e julho de 2025. As competências mensais não foram preservadas no agregado do Bolsa; os valores representam o recorte disponível, e a comparação anual de crescimento exigiria meses equivalentes.
 
-```text
-esporte-infraestrutura/
-├── app.py                             # Dashboard interativo em Streamlit
-├── notebooks/
-│   └── 01_exploracao_e_analise.ipynb  # Pipeline didático: EDA, testes estatísticos e ML
-├── src/
-│   ├── data_loader.py                 # Ingestão, limpeza e integração (IBGE + Censo + Bolsa Atleta + PAAR)
-│   ├── stats.py                       # Estatística descritiva, normalidade, correlações e Kruskal-Wallis
-│   └── modeling.py                    # RandomForestRegressor, validação cruzada e análise de resíduos
-├── data/
-│   ├── raw/                           # Dados brutos locais (ignorados no Git pelo tamanho >100 MB)
-│   └── processed/                     # Bases consolidadas prontas para análise e dashboard (.parquet/.csv)
-├── requirements.txt
-└── README.md
-```
+| Pergunta | Resultado |
+|---|---|
+| A infraestrutura escolar acompanha o alcance do fomento? | Associação fraca entre quadra e repasse por 100 mil habitantes (Spearman 0,169); entre contemplados, 0,039. |
+| Como o repasse e o PAAR se distribuem por UF? | SP concentra R$ 36,13 milhões e o DF lidera em taxa (R$ 103.825 por 100 mil). No PAAR, 194 de 384 registros têm UF informada. |
+| Quanto o perfil municipal permite prever? | Floresta aleatória, cinco partições municipais e alvo em escala monetária: R² = 0,016, MAE = R$ 15.163 e RMSE = R$ 57.017 por 100 mil. A referência da mediana tem MAE menor. |
 
-## Principais Resultados
+## Executar a versão entregue
 
-* **Base consolidada:** 22.284 registros município-ano cobrindo os 5.571 municípios brasileiros e 27 UFs (2023–2026), somando R$ 230.005.745,68 em pagamentos consolidados do Bolsa Atleta (1.965 pares município-ano contemplados) e 3.096 registros consolidados do PAAR.
-* **Infraestrutura vs. Bolsa Atleta:** Correlação positiva, porém fraca ($\rho \approx 0{,}10$ a $0{,}12$, $p < 0{,}001$), indicando que infraestrutura escolar ajuda, mas não determina isoladamente o acesso ao fomento de alto rendimento.
-* **Desigualdade entre UFs:** O teste de Kruskal-Wallis confirma forte heterogeneidade estadual ($H = 544{,}47$, $p < 10^{-97}$), com liderança de DF, SP, SC e RJ na taxa agregada por 100 mil habitantes.
-* **Modelo Preditivo:** `RandomForestRegressor` alcançou $R^2 \approx 0{,}54$ na validação cruzada, destacando `ano`, `populacao_estimada` e indicadores de material/quadra escolar como principais preditores.
+Extraia o ZIP e abra o terminal no diretório que contém este README. O ambiente foi validado com Python 3.12. No PowerShell:
 
-## Como Executar
+~~~powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python -m streamlit run app.py
+~~~
 
-### 1. Clonar o repositório e acessar a pasta do projeto
+Para abrir o notebook:
 
-```bash
-git clone [https://github.com/SEU-USUARIO/SEU-REPOSITORIO.git](https://github.com/SEU-USUARIO/SEU-REPOSITORIO.git)
-cd esporte-infraestrutura
-```
+~~~powershell
+.\.venv\Scripts\python -m jupyterlab notebooks/01_exploracao_e_analise.ipynb
+~~~
 
-### 2. Instalar dependências
+Em outro sistema, os mesmos comandos funcionam com o executável Python do ambiente local. Para usar o painel sem instalar Python, abra a versão pública ou o arquivo painel_offline.html do ZIP. O aplicativo Streamlit e o HTML publicado são gerados a partir de dashboard/painel.html com os mesmos dados e filtros.
 
-Crie e ative um ambiente virtual (opcional, recomendado) e instale as bibliotecas listadas em `requirements.txt`:
+## Dados e reprodução
 
-```bash
-pip install -r requirements.txt
-```
+- data/processed contém os agregados históricos em Parquet e CSV usados pelo grupo. Os zeros históricos dos anos sem folhas e os preenchimentos escolares do painel legado estão documentados na seção 1 do notebook. src/analise.py seleciona explicitamente 2024 para escola e 2025 para população e fomento.
+- src/data_loader.py contém a ingestão original revisada. Para a rota opcional de reconstrução, distribua os brutos em data/raw/censo_escolar (CSV escolar extraído), ibge (XLS/XLSX), bolsa_atleta (CSV mensais) e paar (CSV). Ative REPROCESSAR_BRUTOS na seção 1. A reconstrução usa uma pasta separada e produz auditoria_bolsa.csv com linhas e valores por arquivo, além dos agregados. Os brutos não estão no repositório.
+- src/stats.py calcula descritiva, forma, outliers IQR e normalidade. src/analise.py calcula correlações, taxas por UF, teste global e previsões fora do treino. O notebook refaz o modelo, e o painel carrega previsões pré-calculadas para abrir rapidamente.
+- Para atualizar previsões e a edição offline, execute na raiz: `python -m src.atualizar_painel painel_offline.html`. A malha simplificada das UFs está em data/geo, dispensando conexão com serviços cartográficos durante a apresentação.
 
-### 3. Executar o Dashboard Interativo
+### Fontes
 
-Com os dados processados já disponíveis em `data/processed/`, inicie a aplicação Streamlit:
-
-```bash
-streamlit run app.py
-```
-
-### 4. Executar o Notebook de Exploração e Análise
-
-Para acompanhar passo a passo a exploração de dados, os testes estatísticos e o treinamento do modelo:
-
-```bash
-jupyter notebook notebooks/01_exploracao_e_analise.ipynb
-```
-
-### 5. Reprocessar os dados brutos (opcional)
-
-Os arquivos tratados já estão versionados em `data/processed/` (`base_municipal_integrada.parquet` e `paar_consolidado.parquet`). Caso queira reprocessar tudo do zero a partir das bases brutas (INEP Censo Escolar, IBGE Estimativas Populacionais, Bolsa Atleta e PAAR), posicione os arquivos em `data/raw/` e rode:
-
-```bash
-python src/data_loader.py
-```# 🏅 Acesso ao Esporte e Infraestrutura Escolar no Brasil
-
-Projeto desenvolvido para a disciplina **Tecnologias para Data Science (UFSJ — 2026/2)** com o objetivo de investigar a relação entre infraestrutura esportiva escolar, contexto demográfico/regional e acesso a políticas públicas de fomento esportivo (**Bolsa Atleta** e **PAAR**).
-
-## Perguntas de Pesquisa
-
-1. **Infraestrutura escolar vs. apoio esportivo:** Municípios com maior proporção de escolas com quadra esportiva e material desportivo apresentam maior acesso per capita ao Bolsa Atleta?
-2. **Disparidades regionais (UFs) e alto rendimento:** Existem diferenças estatisticamente significativas entre as Unidades Federativas no repasse per capita do Bolsa Atleta e na distribuição do PAAR?
-3. **Modelagem preditiva e anomalias:** Até que ponto variáveis demográficas, escolares e estaduais explicam o apoio esportivo municipal per capita, e quais municípios se destacam como outliers positivos ou negativos?
-
-## Arquitetura do Projeto
-
-```text
-esporte-infraestrutura/
-├── app.py                             # Dashboard interativo em Streamlit
-├── notebooks/
-│   └── 01_exploracao_e_analise.ipynb  # Pipeline didático: EDA, testes estatísticos e ML
-├── src/
-│   ├── data_loader.py                 # Ingestão, limpeza e integração (IBGE + Censo + Bolsa Atleta + PAAR)
-│   ├── stats.py                       # Estatística descritiva, normalidade, correlações e Kruskal-Wallis
-│   └── modeling.py                    # RandomForestRegressor, validação cruzada e análise de resíduos
-├── data/
-│   ├── raw/                           # Dados brutos locais (ignorados no Git pelo tamanho >100 MB)
-│   └── processed/                     # Bases consolidadas prontas para análise e dashboard (.parquet/.csv)
-├── requirements.txt
-└── README.md
-```
-
-## Principais Resultados
-
-* **Base consolidada:** 22.284 registros município-ano cobrindo os 5.571 municípios brasileiros e 27 UFs (2023–2026), somando R$ 230.005.745,68 em pagamentos consolidados do Bolsa Atleta (1.965 pares município-ano contemplados) e 3.096 registros consolidados do PAAR.
-* **Infraestrutura vs. Bolsa Atleta:** Correlação positiva, porém fraca ($\rho \approx 0{,}10$ a $0{,}12$, $p < 0{,}001$), indicando que infraestrutura escolar ajuda, mas não determina isoladamente o acesso ao fomento de alto rendimento.
-* **Desigualdade entre UFs:** O teste de Kruskal-Wallis confirma forte heterogeneidade estadual ($H = 544{,}47$, $p < 10^{-97}$), com liderança de DF, SP, SC e RJ na taxa agregada por 100 mil habitantes.
-* **Modelo Preditivo:** `RandomForestRegressor` alcançou $R^2 \approx 0{,}54$ na validação cruzada, destacando `ano`, `populacao_estimada` e indicadores de material/quadra escolar como principais preditores.
-
-## Como Executar
-
-### 1. Clonar o repositório e acessar a pasta do projeto
-
-```bash
-git clone [https://github.com/SEU-USUARIO/SEU-REPOSITORIO.git](https://github.com/SEU-USUARIO/SEU-REPOSITORIO.git)
-cd esporte-infraestrutura
-```
-
-### 2. Instalar dependências
-
-Crie e ative um ambiente virtual (opcional, recomendado) e instale as bibliotecas listadas em `requirements.txt`:
-
-```bash
-pip install -r requirements.txt
-```
-
-### 3. Executar o Dashboard Interativo
-
-Com os dados processados já disponíveis em `data/processed/`, inicie a aplicação Streamlit:
-
-```bash
-streamlit run app.py
-```
-
-### 4. Executar o Notebook de Exploração e Análise
-
-Para acompanhar passo a passo a exploração de dados, os testes estatísticos e o treinamento do modelo:
-
-```bash
-jupyter notebook notebooks/01_exploracao_e_analise.ipynb
-```
-
-### 5. Reprocessar os dados brutos (opcional)
-
-Os arquivos tratados já estão versionados em `data/processed/` (`base_municipal_integrada.parquet` e `paar_consolidado.parquet`). Caso queira reprocessar tudo do zero a partir das bases brutas (INEP Censo Escolar, IBGE Estimativas Populacionais, Bolsa Atleta e PAAR), posicione os arquivos em `data/raw/` e rode:
-
-```bash
-python src/data_loader.py
-```
+[Censo Escolar/INEP](https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/censo-escolar) · [IBGE/Estimativas](https://www.ibge.gov.br/estatisticas/sociais/populacao/9103-estimativas-de-populacao.html) · [Ministério do Esporte](https://www.gov.br/esporte/pt-br/acesso-a-informacao/dados-abertos) · [Ministério da Defesa](https://www.gov.br/defesa/pt-br/acesso-a-informacao/dados-abertos) · [Malha estadual/IBGE](https://servicodados.ibge.gov.br/api/v3/malhas/paises/BR?formato=application/vnd.geo%2Bjson&qualidade=minima&intrarregiao=UF).

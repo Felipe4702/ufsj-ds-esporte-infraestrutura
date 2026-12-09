@@ -94,7 +94,7 @@ def _listar_csvs_unicos(pasta: Path) -> list[Path]:
 def ler_csv_robusto(
     caminho: Path,
     seps: Iterable[str] = (";", ",", "\t", "|"),
-    encodings: Iterable[str] = ("latin1", "utf-8-sig", "utf-8", "cp1252"),
+    encodings: Iterable[str] = ("utf-8-sig", "cp1252", "latin1"),
     usecols: list[str] | None = None,
 ) -> pd.DataFrame:
     """Lê CSV testando separadores e encodings comuns em bases públicas brasileiras."""
@@ -109,7 +109,7 @@ def ler_csv_robusto(
                         continue
                     kwargs["usecols"] = cols_validas
                 df = pd.read_csv(caminho, **kwargs)
-                if df.shape[1] >= 1:
+                if df.shape[1] > 1 or usecols is not None:
                     df.columns = [re.sub(r"\s+", " ", str(c)).strip() for c in df.columns]
                     return df
             except Exception:
@@ -280,7 +280,7 @@ def carregar_censo_escolar(pasta_censo: Path) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
-def carregar_bolsa_atleta(pasta_ba: Path, mapa_ibge: pd.DataFrame) -> pd.DataFrame:
+def carregar_bolsa_atleta(pasta_ba: Path, mapa_ibge: pd.DataFrame, auditoria: list | None = None) -> pd.DataFrame:
     """Carrega CSVs da folha do Bolsa Atleta, limpa valores e agrega por município e ano."""
     csvs = _listar_csvs_unicos(pasta_ba)
     if not csvs:
@@ -353,6 +353,15 @@ def carregar_bolsa_atleta(pasta_ba: Path, mapa_ibge: pd.DataFrame) -> pd.DataFra
             f"[Bolsa Atleta] {arq.name}: {n_lidas} linhas | {n_com_cod} com código IBGE | "
             f"soma bruta R$ {soma_bruta:,.2f} | anos: {sorted(temp['ano'].dropna().unique().tolist())}"
         )
+        if auditoria is not None:
+            qualidade = temp["codigo_ibge_7"].notna() & temp["ano"].notna() & temp["valor_pago"].notna()
+            auditoria.append({"arquivo": arq.name, "linhas_lidas": n_lidas,
+                              "linhas_integradas": int(qualidade.sum()),
+                              "sem_codigo": int(temp["codigo_ibge_7"].isna().sum()),
+                              "sem_valor": int(temp["valor_pago"].isna().sum()),
+                              "valor_bruto_interpretavel": soma_bruta,
+                              "valor_integrado": float(temp.loc[qualidade, "valor_pago"].sum()),
+                              "valor_fora_do_cruzamento": float(temp.loc[~qualidade, "valor_pago"].sum())})
         frames.append(temp)
 
     if not frames:
@@ -449,7 +458,9 @@ def construir_base_integrada(
 
     df_ibge = carregar_ibge_populacao(pasta_raw / "ibge")
     df_censo = carregar_censo_escolar(pasta_raw / "censo_escolar")
-    df_ba = carregar_bolsa_atleta(pasta_raw / "bolsa_atleta", df_ibge)
+    auditoria = []
+    df_ba = carregar_bolsa_atleta(pasta_raw / "bolsa_atleta", df_ibge, auditoria)
+    pd.DataFrame(auditoria).to_csv(pasta_processada / "auditoria_bolsa.csv", index=False)
 
     anos_base = sorted(
         set(df_censo["ano"].dropna().astype(int).tolist())
@@ -474,38 +485,7 @@ def construir_base_integrada(
         how="left",
     )
 
-    nome_fallback = (
-        df_ibge.sort_values("ano", ascending=False)
-        .groupby("codigo_ibge_7")["nome_municipio_ibge"]
-        .first()
-    )
-    pop_fallback = (
-        df_ibge.sort_values("ano", ascending=False)
-        .groupby("codigo_ibge_7")["populacao_estimada"]
-        .first()
-    )
-    df["nome_municipio_ibge"] = df["nome_municipio_ibge"].fillna(df["codigo_ibge_7"].map(nome_fallback))
-    df["populacao_estimada"] = df["populacao_estimada"].fillna(df["codigo_ibge_7"].map(pop_fallback))
-
-    cols_censo_num = [
-        "total_escolas",
-        "escolas_publicas",
-        "escolas_com_quadra",
-        "escolas_quadra_coberta",
-        "escolas_quadra_descoberta",
-        "escolas_material_esportivo",
-        "pct_escolas_quadra",
-        "pct_escolas_material_esportivo",
-    ]
-    for c_num in cols_censo_num:
-        if c_num in df.columns:
-            censo_fb = (
-                df_censo.sort_values("ano", ascending=False)
-                .groupby("codigo_ibge_7")[c_num]
-                .first()
-            )
-            df[c_num] = pd.to_numeric(df[c_num], errors="coerce").fillna(df["codigo_ibge_7"].map(censo_fb))
-
+    # Ausências do Censo e do IBGE permanecem ausentes no ano de referência.
     df = df.merge(
         df_ba.drop(columns=["sg_uf"], errors="ignore"),
         on=["codigo_ibge_7", "ano"],
@@ -525,6 +505,10 @@ def construir_base_integrada(
         (df["bolsa_pagamentos_qtd"] / df["populacao_estimada"]) * 100_000.0,
         np.nan,
     )
+
+    # A ausência de uma folha anual difere de um município sem repasse identificado.
+    sem_folhas = ~df["ano"].isin(df_ba["ano"].unique())
+    df.loc[sem_folhas, [c for c in df if c.startswith("bolsa_")]] = np.nan
 
     saida_parquet = pasta_processada / "base_municipal_integrada.parquet"
     saida_csv = pasta_processada / "base_municipal_integrada.csv"

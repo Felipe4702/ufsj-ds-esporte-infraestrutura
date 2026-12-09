@@ -14,6 +14,8 @@ from sklearn.model_selection import KFold, cross_val_predict
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder
 
+from .data_loader import UFS_BR
+
 RAIZ = Path(__file__).resolve().parents[1]
 PASTA = RAIZ / "data" / "processed"
 FAIXAS = ["0–25%", ">25–50%", ">50–75%", ">75–100%"]
@@ -57,7 +59,12 @@ def ler_recorte(pasta=PASTA):
     d["com_repasse"] = d.bolsa_valor_total.gt(0)
     d["faixa"] = pd.cut(d.pct_escolas_quadra, [0,25,50,75,100], labels=FAIXAS, include_lowest=True)
     paar = ler_tabela(pasta, "paar_consolidado")
-    return d, paar.loc[paar.ano_competencia.eq(2025)].copy()
+    paar = paar.loc[paar.ano_competencia.eq(2025)].copy()
+    # Conserva a informação original para a auditoria e exclui códigos inválidos das UFs.
+    uf = paar.sg_uf.astype("string").str.strip().str.upper()
+    paar["uf_invalida"] = uf.notna() & uf.ne("") & ~uf.isin(UFS_BR)
+    paar["sg_uf"] = uf.where(uf.isin(UFS_BR))
+    return d, paar
 
 
 def por_uf(d):

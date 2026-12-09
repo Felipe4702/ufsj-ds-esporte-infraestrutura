@@ -343,7 +343,7 @@ def carregar_bolsa_atleta(pasta_ba: Path, mapa_ibge: pd.DataFrame, auditoria: li
                 lambda d: d.zfill(7) if d.zfill(7) in cods_validos else mapa_6_para_7.get(d[:6], np.nan)
             )
 
-        temp = temp.merge(ref_mun, on=["sg_uf", "mun_norm"], how="left")
+        temp = temp.merge(ref_mun, on=["sg_uf", "mun_norm"], how="left", validate="many_to_one")
         temp["codigo_ibge_7"] = temp["codigo_ibge_7"].fillna(cod_direto)
 
         n_lidas = len(temp)
@@ -439,7 +439,7 @@ def carregar_paar_consolidado(pasta_paar: Path, mapa_ibge: pd.DataFrame | None =
         temp.loc[temp["sg_uf"].isin(["", "NA", "NO"]), "sg_uf"] = pd.NA
 
         if ref_mun is not None:
-            temp = temp.merge(ref_mun, on=["sg_uf", "mun_norm"], how="left")
+            temp = temp.merge(ref_mun, on=["sg_uf", "mun_norm"], how="left", validate="many_to_one")
         else:
             temp["codigo_ibge_7"] = pd.NA
 
@@ -478,11 +478,12 @@ def construir_base_integrada(
         .drop(columns=["key"])
     )
 
-    df = grade.merge(df_censo.drop(columns=["sg_uf"], errors="ignore"), on=["codigo_ibge_7", "ano"], how="left")
+    df = grade.merge(df_censo.drop(columns=["sg_uf"], errors="ignore"), on=["codigo_ibge_7", "ano"], how="left", validate="one_to_one")
     df = df.merge(
         df_ibge[["codigo_ibge_7", "ano", "nome_municipio_ibge", "populacao_estimada"]],
         on=["codigo_ibge_7", "ano"],
         how="left",
+        validate="one_to_one",
     )
 
     # Ausências do Censo e do IBGE permanecem ausentes no ano de referência.
@@ -490,6 +491,7 @@ def construir_base_integrada(
         df_ba.drop(columns=["sg_uf"], errors="ignore"),
         on=["codigo_ibge_7", "ano"],
         how="left",
+        validate="one_to_one",
     )
 
     for col_ba in ["bolsa_valor_total", "bolsa_pagamentos_qtd", "bolsa_atletas_unicos", "bolsa_modalidades_qtd"]:

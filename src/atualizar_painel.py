@@ -11,5 +11,6 @@ if __name__ == "__main__":
     dados, _ = ler_recorte()
     previsoes, metricas = prever(dados)
     previsoes.to_parquet(PASTA / "previsoes_2025.parquet", index=False)
+    previsoes.to_csv(PASTA / "previsoes_2025.csv", index=False, sep=";", encoding="utf-8-sig")
     args.destino.write_text(gerar_html(), encoding="utf-8")
     print(metricas.round(3))

@@ -13,7 +13,7 @@ A análise usa o Censo Escolar de 2024, as estimativas populacionais do IBGE de 
 ## Links
 
 - [Repositório](https://github.com/bryan5719/ufsj-ds-esporte-infraestrutura)
-- [Dashboard público](https://ufsj-atlas-fomento-esportivo.cuddlyhost256.chatgpt.site/)
+- [Dashboard público](https://trab-final-tds-cassiuscray-bryan.streamlit.app/)
 - [Notebook de análise](notebooks/01_exploracao_e_analise.ipynb)
 - [Relatório técnico](relatorio/Relatorio_final.pdf)
 - [Apresentação](apresentacao/Apresentacao_final.pdf)
